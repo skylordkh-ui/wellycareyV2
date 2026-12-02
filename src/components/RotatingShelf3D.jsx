@@ -186,7 +186,7 @@ export default function RotatingShelf3D({ products = [], onSelectProduct }) {
       onMouseUp={handleMouseUp}
       onMouseLeave={handleMouseUp}
       aria-label="360 Degree Rotating Vanity Shelf"
-      className="relative w-full h-screen min-h-[620px] bg-gradient-to-b from-slate-950 via-emerald-950/80 to-slate-950 overflow-hidden flex flex-col items-center justify-center select-none cursor-grab active:cursor-grabbing"
+      className="relative z-10 isolate w-full h-screen min-h-[620px] bg-gradient-to-b from-slate-950 via-emerald-950/80 to-slate-950 overflow-hidden flex flex-col items-center justify-center select-none cursor-grab active:cursor-grabbing"
     >
       {/* Subtle Ambient Glow */}
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_48%,rgba(16,185,129,0.16),transparent_65%)]" />
@@ -229,13 +229,13 @@ export default function RotatingShelf3D({ products = [], onSelectProduct }) {
                 }}
                 className="flex flex-col items-center justify-end"
               >
-                {/* Crisp Product Card */}
+                {/* Clean Product Image (No Box/Outline) */}
                 <div
                   style={{
                     transition: 'transform 0.38s cubic-bezier(0.22, 1, 0.36, 1)',
                     transform: isHovered ? 'translateY(-18px) scale(1.1)' : 'translateY(0px) scale(1)',
                   }}
-                  className="relative w-60 h-80 p-5 rounded-3xl bg-gradient-to-br from-white/18 via-emerald-400/10 to-white/5 border border-white/20 shadow-[0_16px_40px_rgba(0,0,0,0.35)] flex items-center justify-center"
+                  className="relative w-60 h-80 flex items-center justify-center"
                 >
                   <img
                     src={cleanSrc}
