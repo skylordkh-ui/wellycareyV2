@@ -76,8 +76,8 @@ export default function RotatingShelf3D({ products = [], onSelectProduct }) {
       let needsUpdate = isDraggingRef.current;
       if (!isDraggingRef.current) {
         const diff = targetRotationRef.current - rotationRef.current;
-        if (Math.abs(diff) > 0.02) {
-          rotationRef.current += diff * 0.14;
+        if (Math.abs(diff) > 0.015) {
+          rotationRef.current += diff * 0.1;
           needsUpdate = true;
         } else if (rotationRef.current !== targetRotationRef.current) {
           rotationRef.current = targetRotationRef.current;
