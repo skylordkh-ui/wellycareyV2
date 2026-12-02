@@ -27,7 +27,7 @@ export default function RotatingShelf3D({ products = [], onSelectProduct }) {
   const [hoveredId, setHoveredId] = useState(null);
 
   const count = products.length || 1;
-  const radiusX = 460; // horizontal arc spread
+  const radiusX = 540; // horizontal arc spread
 
   // Crisp 2D-projected 3D arc (zero preserve-3d rasterization blur, 60fps)
   useEffect(() => {
@@ -192,7 +192,7 @@ export default function RotatingShelf3D({ products = [], onSelectProduct }) {
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_48%,rgba(16,185,129,0.16),transparent_65%)]" />
 
       {/* Crisp 2D-Projected Stage */}
-      <div className="relative w-full h-[460px] flex items-center justify-center">
+      <div className="relative w-full h-[540px] flex items-center justify-center">
         {/* Floating Glass / Acrylic Platform */}
         <div
           className="pointer-events-none absolute bottom-10 w-[760px] max-w-[90vw] h-24 rounded-full border border-white/15 bg-white/5 shadow-[0_25px_80px_rgba(16,185,129,0.2)]"
@@ -219,10 +219,10 @@ export default function RotatingShelf3D({ products = [], onSelectProduct }) {
                 }}
                 style={{
                   position: 'absolute',
-                  left: '-105px',
-                  top: '-140px',
-                  width: '210px',
-                  height: '280px',
+                  left: '-130px',
+                  top: '-170px',
+                  width: '260px',
+                  height: '340px',
                   willChange: 'transform, opacity',
                   cursor: 'pointer',
                   zIndex: isHovered ? 200 : undefined,
@@ -235,7 +235,7 @@ export default function RotatingShelf3D({ products = [], onSelectProduct }) {
                     transition: 'transform 0.38s cubic-bezier(0.22, 1, 0.36, 1)',
                     transform: isHovered ? 'translateY(-18px) scale(1.1)' : 'translateY(0px) scale(1)',
                   }}
-                  className="relative w-48 h-64 p-4 rounded-3xl bg-gradient-to-br from-white/18 via-emerald-400/10 to-white/5 border border-white/20 shadow-[0_16px_40px_rgba(0,0,0,0.35)] flex items-center justify-center"
+                  className="relative w-60 h-80 p-5 rounded-3xl bg-gradient-to-br from-white/18 via-emerald-400/10 to-white/5 border border-white/20 shadow-[0_16px_40px_rgba(0,0,0,0.35)] flex items-center justify-center"
                 >
                   <img
                     src={cleanSrc}
@@ -260,7 +260,7 @@ export default function RotatingShelf3D({ products = [], onSelectProduct }) {
                     transform: isHovered ? 'scale(1.35)' : 'scale(1)',
                     opacity: isHovered ? 0.55 : 0.35,
                   }}
-                  className="w-32 h-4 rounded-full bg-black/70 blur-md -mt-2"
+                  className="w-40 h-4 rounded-full bg-black/70 blur-md -mt-2"
                 />
               </div>
             );
