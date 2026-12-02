@@ -13,14 +13,13 @@ function getCleanImageSrc(product) {
 
 export default function RotatingShelf3D({ products = [], onSelectProduct }) {
   const containerRef = useRef(null);
-  const ringRef = useRef(null);
   const itemRefs = useRef([]);
   const rotationRef = useRef(0);
   const targetRotationRef = useRef(0);
   const isDraggingRef = useRef(false);
   const lastXRef = useRef(0);
   const dragDeltaRef = useRef(0);
-  const lastWheelStepRef = useRef(0);
+  const wheelAccumRef = useRef(0);
   const rafRef = useRef(null);
   const lastFrontIndexRef = useRef(0);
 
@@ -28,16 +27,12 @@ export default function RotatingShelf3D({ products = [], onSelectProduct }) {
   const [hoveredId, setHoveredId] = useState(null);
 
   const count = products.length || 1;
-  const radius = Math.max(620, count * 28);
+  const radiusX = 460; // horizontal arc spread
 
-  // Direct-DOM 60fps animation loop (zero React re-renders during scroll/spin)
+  // Crisp 2D-projected 3D arc (zero preserve-3d rasterization blur, 60fps)
   useEffect(() => {
-    const updateTransforms = () => {
+    const updatePositions = () => {
       const rot = rotationRef.current;
-      if (ringRef.current) {
-        ringRef.current.style.transform = `rotateY(${rot}deg)`;
-      }
-
       let bestCos = -2;
       let bestIdx = 0;
 
@@ -46,22 +41,24 @@ export default function RotatingShelf3D({ products = [], onSelectProduct }) {
         const baseAngle = (i / count) * 360;
         const totalAngle = baseAngle + rot;
         const rad = (totalAngle * Math.PI) / 180;
-        const depthFactor = Math.cos(rad);
+        const cos = Math.cos(rad); // 1 = front, -1 = back
+        const sin = Math.sin(rad); // -1 = left, 1 = right
 
-        if (depthFactor > bestCos) {
-          bestCos = depthFactor;
+        if (cos > bestCos) {
+          bestCos = cos;
           bestIdx = i;
         }
 
         if (el) {
-          const scale = 0.78 + ((depthFactor + 1) / 2) * 0.28;
-          // Fade out rear products smoothly so only the front arc is visible (no messy overlap)
-          const opacity = depthFactor < 0.15 ? 0 : Math.min(1, (depthFactor - 0.15) / 0.45);
-          const zIndex = Math.round((depthFactor + 1) * 50);
+          const x = sin * radiusX;
+          const y = (1 - cos) * 28; // subtle arc depth
+          const scale = 0.78 + ((cos + 1) / 2) * 0.28;
+          const opacity = cos < 0.2 ? 0 : Math.min(1, (cos - 0.2) / 0.45);
+          const zIndex = Math.round((cos + 1) * 50);
 
-          el.style.transform = `rotateY(${baseAngle}deg) translateZ(${radius}px) rotateY(${-totalAngle}deg) scale(${scale})`;
+          el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) scale(${scale.toFixed(3)})`;
           el.style.opacity = opacity.toFixed(3);
-          el.style.pointerEvents = opacity > 0.2 ? 'auto' : 'none';
+          el.style.pointerEvents = opacity > 0.25 ? 'auto' : 'none';
           el.style.zIndex = String(zIndex);
         }
       }
@@ -76,8 +73,8 @@ export default function RotatingShelf3D({ products = [], onSelectProduct }) {
       let needsUpdate = isDraggingRef.current;
       if (!isDraggingRef.current) {
         const diff = targetRotationRef.current - rotationRef.current;
-        if (Math.abs(diff) > 0.015) {
-          rotationRef.current += diff * 0.1;
+        if (Math.abs(diff) > 0.02) {
+          rotationRef.current += diff * 0.14;
           needsUpdate = true;
         } else if (rotationRef.current !== targetRotationRef.current) {
           rotationRef.current = targetRotationRef.current;
@@ -85,20 +82,20 @@ export default function RotatingShelf3D({ products = [], onSelectProduct }) {
         }
       }
       if (needsUpdate) {
-        updateTransforms();
+        updatePositions();
       }
       rafRef.current = requestAnimationFrame(tick);
     };
 
-    updateTransforms();
+    updatePositions();
     rafRef.current = requestAnimationFrame(tick);
 
     return () => {
       if (rafRef.current) cancelAnimationFrame(rafRef.current);
     };
-  }, [count, radius]);
+  }, [count]);
 
-  // Step one product at a time on wheel scroll
+  // Responsive wheel accumulator: steps smoothly one product at a time
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
@@ -107,15 +104,16 @@ export default function RotatingShelf3D({ products = [], onSelectProduct }) {
 
     const handleWheel = (e) => {
       const delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
-      if (Math.abs(delta) < 8) return;
+      if (Math.abs(delta) < 2) return;
       e.preventDefault();
 
-      const now = performance.now();
-      if (now - lastWheelStepRef.current < 260) return;
-      lastWheelStepRef.current = now;
-
-      const dir = delta > 0 ? -1 : 1;
-      targetRotationRef.current += dir * stepAngle;
+      wheelAccumRef.current += delta;
+      const threshold = 45;
+      if (Math.abs(wheelAccumRef.current) >= threshold) {
+        const dir = wheelAccumRef.current > 0 ? -1 : 1;
+        targetRotationRef.current += dir * stepAngle;
+        wheelAccumRef.current = 0;
+      }
     };
 
     el.addEventListener('wheel', handleWheel, { passive: false });
@@ -124,7 +122,7 @@ export default function RotatingShelf3D({ products = [], onSelectProduct }) {
 
   const snapToNearest = () => {
     const stepAngle = 360 / count;
-    if (Math.abs(dragDeltaRef.current) > 30) {
+    if (Math.abs(dragDeltaRef.current) > 25) {
       const dir = dragDeltaRef.current > 0 ? 1 : -1;
       targetRotationRef.current += dir * stepAngle;
     } else {
@@ -145,7 +143,7 @@ export default function RotatingShelf3D({ products = [], onSelectProduct }) {
     const dx = x - lastXRef.current;
     lastXRef.current = x;
     dragDeltaRef.current += dx;
-    rotationRef.current += dx * 0.14;
+    rotationRef.current += dx * 0.16;
   };
 
   const handleTouchEnd = () => {
@@ -165,7 +163,7 @@ export default function RotatingShelf3D({ products = [], onSelectProduct }) {
     const dx = e.clientX - lastXRef.current;
     lastXRef.current = e.clientX;
     dragDeltaRef.current += dx;
-    rotationRef.current += dx * 0.12;
+    rotationRef.current += dx * 0.14;
   };
 
   const handleMouseUp = () => {
@@ -193,27 +191,16 @@ export default function RotatingShelf3D({ products = [], onSelectProduct }) {
       {/* Subtle Ambient Glow */}
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_48%,rgba(16,185,129,0.16),transparent_65%)]" />
 
-      {/* 3D Perspective Stage */}
-      <div
-        className="relative w-full h-[520px] flex items-center justify-center"
-        style={{ perspective: '1400px' }}
-      >
-        {/* Floating Glass / Acrylic Ring Platform */}
+      {/* Crisp 2D-Projected Stage */}
+      <div className="relative w-full h-[460px] flex items-center justify-center">
+        {/* Floating Glass / Acrylic Platform */}
         <div
-          className="pointer-events-none absolute rounded-full border border-white/20 bg-white/5 backdrop-blur-md shadow-[0_25px_80px_rgba(16,185,129,0.2)]"
-          style={{
-            width: `${radius * 2.15}px`,
-            height: `${radius * 2.15}px`,
-            transform: 'rotateX(78deg) translateZ(-165px)',
-          }}
+          className="pointer-events-none absolute bottom-10 w-[760px] max-w-[90vw] h-24 rounded-full border border-white/15 bg-white/5 shadow-[0_25px_80px_rgba(16,185,129,0.2)]"
+          style={{ transform: 'perspective(900px) rotateX(72deg)' }}
         />
 
-        {/* 360° Rotating Carousel Ring */}
-        <div
-          ref={ringRef}
-          className="relative w-0 h-0 will-change-transform"
-          style={{ transformStyle: 'preserve-3d' }}
-        >
+        {/* Products */}
+        <div className="relative w-0 h-0">
           {products.map((product, index) => {
             const isHovered = hoveredId === product.id;
             const cleanSrc = getCleanImageSrc(product);
@@ -236,21 +223,17 @@ export default function RotatingShelf3D({ products = [], onSelectProduct }) {
                   top: '-140px',
                   width: '210px',
                   height: '280px',
-                  transformStyle: 'preserve-3d',
                   willChange: 'transform, opacity',
                   cursor: 'pointer',
                   zIndex: isHovered ? 200 : undefined,
                 }}
                 className="flex flex-col items-center justify-end"
               >
-                {/* Product Bottle / Jar with Clean Glass Card (no per-card backdrop-blur for 60fps) */}
+                {/* Crisp Product Card */}
                 <div
                   style={{
-                    transition: 'transform 0.4s cubic-bezier(0.22, 1, 0.36, 1)',
-                    transform: isHovered
-                      ? 'translateY(-18px) translateZ(45px) scale(1.12)'
-                      : 'translateY(0px) translateZ(0px) scale(1)',
-                    backfaceVisibility: 'hidden',
+                    transition: 'transform 0.38s cubic-bezier(0.22, 1, 0.36, 1)',
+                    transform: isHovered ? 'translateY(-18px) scale(1.1)' : 'translateY(0px) scale(1)',
                   }}
                   className="relative w-48 h-64 p-4 rounded-3xl bg-gradient-to-br from-white/18 via-emerald-400/10 to-white/5 border border-white/20 shadow-[0_16px_40px_rgba(0,0,0,0.35)] flex items-center justify-center"
                 >
@@ -270,10 +253,10 @@ export default function RotatingShelf3D({ products = [], onSelectProduct }) {
                   />
                 </div>
 
-                {/* Contact Shadow on Shelf */}
+                {/* Contact Shadow */}
                 <div
                   style={{
-                    transition: 'all 0.45s cubic-bezier(0.22, 1, 0.36, 1)',
+                    transition: 'all 0.38s cubic-bezier(0.22, 1, 0.36, 1)',
                     transform: isHovered ? 'scale(1.35)' : 'scale(1)',
                     opacity: isHovered ? 0.55 : 0.35,
                   }}
@@ -287,7 +270,7 @@ export default function RotatingShelf3D({ products = [], onSelectProduct }) {
 
       {/* Floating Label Below Shelf */}
       {activeProduct && (
-        <div className="mt-6 z-20 px-6 py-3 rounded-2xl bg-white/10 backdrop-blur-xl border border-white/15 shadow-2xl text-center text-white transition-all duration-300">
+        <div className="mt-4 z-20 px-6 py-3 rounded-2xl bg-white/10 backdrop-blur-xl border border-white/15 shadow-2xl text-center text-white transition-all duration-300">
           <p className="text-[10px] uppercase tracking-[0.2em] text-emerald-300 font-semibold">
             {activeProduct.brand || 'Welly & Carey'}
           </p>
@@ -302,7 +285,7 @@ export default function RotatingShelf3D({ products = [], onSelectProduct }) {
 
       {/* Subtle Interaction Hint */}
       <p className="mt-4 text-[11px] uppercase tracking-[0.22em] text-white/45 font-medium">
-        Swipe or scroll to rotate • Click to inspect
+        Scroll or swipe to rotate • Click to inspect
       </p>
     </section>
   );
